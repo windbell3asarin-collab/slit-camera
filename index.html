@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="icon" href="data:," />
+<title>スリットカメラ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eceae4; --panel:#f7f5ef; --panel2:#fffdf8; --ink:#1c1e22; --sub:#5c6068;
+    --line:#d8d3c6; --accent:#c8401f; --accent-ink:#fff; --amber:#e8a13a;
+    --film:#141518; --film-ink:#e9e6dc; --ok:#1e7a4c;
+    --shadow:0 10px 30px rgba(30,28,20,.12);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101114; --panel:#181a1e; --panel2:#1e2025; --ink:#ece9e0; --sub:#a3a6ad;
+      --line:#2c2f36; --accent:#e0522e; --amber:#e8a13a; --film:#0a0b0c; --film-ink:#e9e6dc;
+      --shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN",sans-serif;
+    line-height:1.65;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,select,input{font:inherit;color:inherit}
+  button,select,input[type="number"]{min-height:2.5rem}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 64px}
+
+  /* ---------- header ---------- */
+  header{padding:14px 2px 6px}
+  h1{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;letter-spacing:.04em;margin:0;line-height:1.2}
+  h1 .thin{font-weight:500;color:var(--sub);font-size:.52em;letter-spacing:.18em;display:block;margin-top:6px}
+  .lead{color:var(--sub);max-width:46em;margin:12px 0 0;font-size:.98rem}
+  .lead b{color:var(--ink)}
+  .principle{
+    display:flex;gap:0;margin:18px 0 4px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)
+  }
+  .principle div{flex:1;padding:12px 14px;font-size:.85rem;color:var(--sub)}
+  .principle div+div{border-left:1px dashed var(--line)}
+  .principle b{display:block;color:var(--ink);font-size:.92rem;margin-bottom:2px}
+  .principle .num{font-family:"IBM Plex Mono",monospace;color:var(--accent);font-weight:600;margin-right:6px}
+  @media(max-width:640px){.principle{flex-direction:column}.principle div+div{border-left:none;border-top:1px dashed var(--line)}}
+
+  /* ---------- sections ---------- */
+  section{margin-top:26px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+  .sec-head .step{
+    font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:.8rem;color:var(--accent-ink);
+    background:var(--accent);border-radius:999px;padding:2px 12px;letter-spacing:.08em;white-space:nowrap
+  }
+  .sec-head h2{font-size:1.25rem;margin:0;font-weight:700}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+  @media(max-width:640px){.card{padding:14px}}
+
+  /* ---------- dropzone ---------- */
+  .drop{
+    border:2px dashed var(--line);border-radius:14px;padding:34px 18px;text-align:center;cursor:pointer;
+    transition:border-color .15s,background .15s;background:var(--panel2)
+  }
+  .drop:hover,.drop.over{border-color:var(--accent)}
+  .drop svg{width:44px;height:44px;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .drop p{margin:10px 0 2px;font-weight:700;font-size:1.05rem}
+  .drop small{color:var(--sub)}
+  .filemeta{font-family:"IBM Plex Mono",monospace;font-size:.82rem;color:var(--sub);margin-top:10px;word-break:break-all}
+  .filemeta b{color:var(--ink)}
+
+  /* ---------- video stage ---------- */
+  .stage{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;touch-action:none}
+  .stage video{width:100%;height:100%;display:block;object-fit:fill}
+  .shade{position:absolute;left:0;right:0;background:rgba(0,0,0,.55);pointer-events:none}
+  .shade.top{top:0}.shade.bottom{bottom:0}
+  .cropline{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(255,255,255,.75);pointer-events:none}
+  .slitline{
+    position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--amber);
+    box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 14px rgba(232,161,58,.8);cursor:ew-resize;z-index:3
+  }
+  .slitline::after{
+    content:"スリット";position:absolute;top:8px;left:6px;background:var(--amber);color:#1c1503;
+    font-size:.68rem;font-weight:700;padding:1px 7px;border-radius:4px;white-space:nowrap;letter-spacing:.06em
+  }
+  .slitband{position:absolute;top:0;bottom:0;background:rgba(232,161,58,.18);pointer-events:none;z-index:2}
+  .stage-empty{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8b8e96;
+    font-size:.92rem;text-align:center;padding:20px
+  }
+
+  /* ---------- controls ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 22px;margin-top:18px}
+  .ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:.88rem;font-weight:700;margin-bottom:6px;gap:8px}
+  .ctl label .val{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--accent);font-size:.85rem;white-space:nowrap}
+  .ctl small{display:block;color:var(--sub);font-size:.78rem;margin-top:4px;line-height:1.5}
+  input[type="range"]{width:100%;accent-color:var(--accent);height:2.2rem;margin:0}
+  select,input[type="number"]{
+    width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 10px
+  }
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{
+    flex:1;background:var(--panel2);border:none;padding:9px 6px;cursor:pointer;font-size:.9rem;font-weight:500;
+    min-height:2.6rem
+  }
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);font-weight:700}
+  .rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel2);
+    border-radius:10px;padding:9px 16px;cursor:pointer;font-weight:700;font-size:.92rem;min-height:2.7rem
+  }
+  .btn:hover{border-color:var(--accent)}
+  .btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-size:1.02rem;padding:13px 26px}
+  .btn.primary:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .estimate{
+    margin-top:18px;border-top:1px dashed var(--line);padding-top:14px;
+    display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;font-size:.9rem
+  }
+  .estimate .mono{font-family:"IBM Plex Mono",monospace;font-weight:600}
+  .estimate .warn{color:var(--accent);font-weight:700}
+  .progresswrap{margin-top:16px;display:none}
+  .progresswrap.on{display:block}
+  .bar{height:10px;background:var(--line);border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--accent) 0 12px,#a93418 12px 24px);transition:width .15s}
+  .progresswrap p{margin:8px 0 0;font-size:.86rem;color:var(--sub);font-family:"IBM Plex Mono",monospace}
+
+  /* ---------- result film ---------- */
+  .film{background:var(--film);border-radius:14px;padding:14px 0;box-shadow:var(--shadow)}
+  .sprockets{
+    height:16px;margin:0 10px;
+    background-image:radial-gradient(circle at 8px 8px, var(--bg) 4.5px, transparent 5px);
+    background-size:34px 16px;background-repeat:repeat-x;opacity:.85
+  }
+  .filmview{overflow:auto;max-height:70vh;margin:10px 0;-webkit-overflow-scrolling:touch}
+  .filmview img{display:block;width:100%;height:auto}
+  .film-empty{color:#8b8e96;text-align:center;padding:44px 20px;font-size:.94rem}
+  .film-cap{
+    color:var(--film-ink);font-family:"IBM Plex Mono",monospace;font-size:.8rem;
+    padding:2px 16px 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap
+  }
+  .result-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+  .result-tools .spacer{flex:1}
+  .zoomctl{display:flex;align-items:center;gap:10px;font-size:.88rem;font-weight:700}
+  .zoomctl input[type="range"]{width:150px}
+  .zoomctl .val{font-family:"IBM Plex Mono",monospace;color:var(--accent);min-width:3.4em}
+
+  /* ---------- ratio / guess ---------- */
+  .guess-note{font-size:.88rem;color:var(--sub);margin:0 0 4px}
+  .guess-note b{color:var(--ink)}
+  #profileCanvas{width:100%;height:90px;display:none;margin-top:14px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+  .guess-result{margin-top:12px;font-size:.95rem;display:none}
+  .guess-result b{color:var(--accent);font-size:1.1rem}
+
+  /* ---------- tips ---------- */
+  .tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .tip{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .tip h3{margin:0 0 6px;font-size:.98rem}
+  .tip p{margin:0;color:var(--sub);font-size:.88rem}
+  footer{margin-top:36px;color:var(--sub);font-size:.82rem;text-align:center}
+  .hidden{display:none!important}
+  .autofix{display:flex;gap:9px;align-items:flex-start;margin-top:18px;font-size:.9rem;font-weight:500;cursor:pointer}
+  .autofix input{width:1.15rem;height:1.15rem;margin-top:.2rem;accent-color:var(--accent);flex:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>スリットカメラ<span class="thin">SLIT CAMERA — 列車の側面を1枚に</span></h1>
+  <p class="lead">真横から撮った列車の動画をアップロードすると、<b>各フレームから縦一列（スリット）だけを切り取り、時間の順に横へ並べて</b>、編成全体の側面が写った横長の静止画を作ります。スロー撮影の動画ほど滑らかにつながります。処理はすべてこのページの中で行われ、動画が外部に送られることはありません。</p>
+  <div class="principle">
+    <div><b><span class="num">1</span>固定して撮る</b>カメラを三脚などで固定し、列車が真横を通過する動画を用意します。</div>
+    <div><b><span class="num">2</span>スリットを切る</b>各フレームの同じ位置の縦列だけを取り出し、通過した順に並べます。</div>
+    <div><b><span class="num">3</span>比率を合わせる</b>横軸は「時間」なので、車両の長さから横方向の倍率を補正して実物らしい比率にします。</div>
+  </div>
+</header>
+
+<!-- STEP 1 -->
+<section>
+  <div class="sec-head"><span class="step">STEP 1</span><h2>動画を選んで、スリット位置を決める</h2></div>
+  <div class="card">
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="動画ファイルを選ぶ">
+      <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <p>動画をここにドロップ、またはタップして選択</p>
+      <small>MP4 / MOV / WebM など。スロー撮影（120fps・240fps）の動画がおすすめです</small>
+      <div class="filemeta" id="fileMeta"></div>
+    </div>
+    <input type="file" id="fileInput" accept="video/*" class="hidden">
+
+    <div class="stage" id="stage" style="margin-top:18px">
+      <video id="video" playsinline muted loop></video>
+      <div class="shade top" id="shadeTop"></div>
+      <div class="shade bottom" id="shadeBottom"></div>
+      <div class="cropline" id="cropTopLine"></div>
+      <div class="cropline" id="cropBottomLine"></div>
+      <div class="slitband" id="slitBand"></div>
+      <div class="slitline" id="slitLine"></div>
+      <div class="stage-empty" id="stageEmpty">動画を選ぶと、ここにプレビューとスリット位置が表示されます</div>
+    </div>
+    <div class="rowbtns">
+      <button class="btn" id="playBtn" disabled>
+        <svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg><span>再生 / 一時停止</span>
+      </button>
+      <span class="filemeta" id="timeLabel" style="align-self:center"></span>
+    </div>
+
+    <div class="grid">
+      <div class="ctl">
+        <label>スリット位置（横）<span class="val" id="slitPosVal">50%</span></label>
+        <input type="range" id="slitPos" min="2" max="98" step="0.1" value="50">
+        <small>プレビュー上の黄色い線はドラッグでも動かせます。背景の柱や架線柱と重ならない位置がきれいです。</small>
+      </div>
+      <div class="ctl">
+        <label>列車の進行方向</label>
+        <div class="seg" id="dirSeg">
+          <button type="button" data-dir="rtl" aria-pressed="true">右 → 左</button>
+          <button type="button" data-dir="ltr" aria-pressed="false">左 → 右</button>
+        </div>
+        <small>先頭車が正しい向きになるよう、並べる順序を自動で決めます。</small>
+      </div>
+      <div class="ctl">
+        <label>上トリミング<span class="val" id="cropTopVal">0%</span></label>
+        <input type="range" id="cropTop" min="0" max="60" step="0.5" value="0">
+        <small>空を切って車体に寄せると、比率補正が正確になります。</small>
+      </div>
+      <div class="ctl">
+        <label>下トリミング<span class="val" id="cropBottomVal">0%</span></label>
+        <input type="range" id="cropBottom" min="0" max="60" step="0.5" value="0">
+        <small>線路・ホームをどこまで入れるかで決めてください。</small>
+      </div>
+      <div class="ctl">
+        <label>開始位置<span class="val" id="startVal">0.00 秒</span></label>
+        <input type="range" id="startTime" min="0" max="10" step="0.01" value="0">
+        <div class="rowbtns"><button class="btn" id="setStart" type="button">現在の再生位置をセット</button></div>
+        <small>先頭車がスリットに掛かる少し前から。</small>
+      </div>
+      <div class="ctl">
+        <label>終了位置<span class="val" id="endVal">0.00 秒</span></label>
+        <input type="range" id="endTime" min="0" max="10" step="0.01" value="10">
+        <div class="rowbtns"><button class="btn" id="setEnd" type="button">現在の再生位置をセット</button></div>
+        <small>最後尾がスリットを抜けた直後まで。</small>
+      </div>
+      <div class="ctl">
+        <label>動画のフレームレート</label>
+        <select id="fps">
+          <option value="240">240 fps（実時間で再生されるファイルのみ）</option>
+          <option value="120">120 fps（実時間で再生されるファイルのみ）</option>
+          <option value="60">60 fps</option>
+          <option value="30" selected>30 fps（通常撮影／iPhoneスローの再生ファイル）</option>
+          <option value="24">24 fps</option>
+        </select>
+        <small>撮影時のfpsではなく、ファイル再生時のfpsに合わせてください。iPhoneで240fpsスロー撮影しても、動画の長さが実時間の約8倍に伸びた再生ファイルなら「30 fps」のままで全フレームを取り込めます。逆に長さが実時間どおりなら「240 fps」を選んでください。</small>
+      </div>
+      <div class="ctl">
+        <label>フレームの間引き</label>
+        <select id="skip">
+          <option value="1" selected>全フレーム使う</option>
+          <option value="2">2フレームに1枚</option>
+          <option value="3">3フレームに1枚</option>
+          <option value="4">4フレームに1枚</option>
+          <option value="6">6フレームに1枚</option>
+          <option value="8">8フレームに1枚</option>
+        </select>
+        <small>横に長くなりすぎる場合や、列車がゆっくり通過する場合は間引きます。</small>
+      </div>
+      <div class="ctl">
+        <label>スリット幅（1フレームあたり）<span class="val" id="slitWidthVal">2 px</span></label>
+        <input type="range" id="slitWidth" min="1" max="10" step="1" value="2">
+        <small>大きいほど横に伸びます。まずは2pxで試して、比率はあとから補正できます。</small>
+      </div>
+      <div class="ctl">
+        <label>取り込み速度</label>
+        <select id="captureRate">
+          <option value="0.5">0.5倍速（最も確実）</option>
+          <option value="1" selected>1倍速（推奨・全フレーム取得）</option>
+          <option value="2">2倍速（フレームが欠けることがあります）</option>
+          <option value="4">4倍速（フレームが欠けることがあります）</option>
+        </select>
+        <small>動画を実際に再生しながら、表示された全フレームを1枚ずつ取り込みます。32秒の動画なら1倍速で約32秒かかります。欠けが多い場合は警告が出るので、速度を下げて再生成してください。</small>
+      </div>
+    </div>
+
+    <div class="estimate" id="estimate">
+      <span>出力サイズの目安：<span class="mono" id="estSize">—</span></span>
+      <span>取り込むフレーム：<span class="mono" id="estFrames">—</span></span>
+      <span class="warn hidden" id="estWarn">横幅が大きすぎます。間引きを増やすかスリット幅を小さくしてください。</span>
+    </div>
+
+    <label class="autofix"><input type="checkbox" id="autoFix" checked> 生成後に自動で前後の余白を切り取り、両数と車体の高さを推測して比率を合わせる</label>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button class="btn primary" id="generateBtn" disabled>
+        <svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        静止画を生成する
+      </button>
+      <button class="btn hidden" id="cancelBtn" type="button">中止</button>
+    </div>
+    <div class="progresswrap" id="progressWrap">
+      <div class="bar"><i id="progressBar"></i></div>
+      <p id="progressText">0%</p>
+    </div>
+    <p class="guess-result" id="captureWarn" style="color:var(--accent);font-weight:700"></p>
+  </div>
+</section>
+
+<!-- STEP 2 -->
+<section>
+  <div class="sec-head"><span class="step">STEP 2</span><h2>横方向の比率を合わせる</h2></div>
+  <div class="card">
+    <p class="guess-note">スリット画像の横軸は「長さ」ではなく「時間」です。列車の速度とフレームレートで横の伸び方が決まるため、そのままでは車両が太く／細く見えます。<b>車種の目安（1両の長さと車高）と編成の両数</b>から、実物の比率になる横倍率を計算します。両数は生成した画像から推測することもできます。</p>
+    <div class="grid">
+      <div class="ctl">
+        <label>車種の目安</label>
+        <select id="preset">
+          <option value="25,3.65" selected>新幹線（25m級）</option>
+          <option value="20,3.65">JR在来線・大手私鉄（20m級）</option>
+          <option value="18,3.6">私鉄（18m級）</option>
+          <option value="16.5,3.55">地方私鉄（16m級）</option>
+          <option value="14,3.4">路面電車・小型車（14m級）</option>
+          <option value="custom">カスタム（下で入力）</option>
+        </select>
+        <small>形状から近いものを選んでください。初期値は新幹線（25m級）・8両です。在来線は20m級が国内の標準です。</small>
+      </div>
+      <div class="ctl">
+        <label>編成の両数<span class="val" id="carsVal">8 両</span></label>
+        <input type="range" id="cars" min="1" max="16" step="1" value="8">
+        <div class="rowbtns"><button class="btn" id="guessCarsBtn" type="button" disabled>画像から両数を推測する</button></div>
+        <small>車両のつなぎ目で背景が見える箇所を数えて推測します（目安です）。</small>
+      </div>
+      <div class="ctl" id="customBox" style="display:none">
+        <label>1両の長さ（m）</label>
+        <input type="number" id="customLen" min="5" max="30" step="0.1" value="20">
+        <label style="margin-top:10px">車高（m）</label>
+        <input type="number" id="customHeight" min="2" max="5" step="0.05" value="3.65">
+      </div>
+      <div class="ctl">
+        <label>画像の中で車体が占める高さ<span class="val" id="bodyRatioVal">100%</span></label>
+        <input type="range" id="bodyRatio" min="15" max="100" step="1" value="100">
+        <small>上下トリミングを車体ぴったりに合わせた場合は100%。空や線路が入っている分だけ下げてください。</small>
+      </div>
+    </div>
+    <p class="guess-result" id="autoNote"></p>
+    <canvas id="profileCanvas" width="1000" height="180"></canvas>
+    <p class="guess-result" id="guessResult"></p>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" id="autoScaleBtn" type="button" disabled>この条件で比率を自動補正</button>
+      <button class="btn" id="resetScaleBtn" type="button" disabled>補正をリセット（×1.00）</button>
+    </div>
+    <div class="ctl" style="margin-top:18px">
+      <label>横方向の倍率（手動調整）<span class="val" id="scaleVal">×1.00</span></label>
+      <input type="range" id="scale" min="-2.3" max="3.7" step="0.01" value="0">
+      <small>ドアや窓の形が自然に見える位置に微調整できます。高速で通過する新幹線では×20〜×45前後になることもあります。</small>
+    </div>
+  </div>
+</section>
+
+<!-- STEP 3 -->
+<section>
+  <div class="sec-head"><span class="step">STEP 3</span><h2>できあがり</h2></div>
+  <div class="film">
+    <div class="sprockets"></div>
+    <div class="filmview" id="filmView">
+      <div class="film-empty" id="filmEmpty">生成すると、ここに横長の側面画像が表示されます</div>
+      <img id="resultImg" class="hidden" alt="スリットカメラで生成した列車の側面画像">
+    </div>
+    <div class="sprockets"></div>
+    <div class="film-cap"><span id="resultMeta">—</span><span>SLIT CAMERA</span></div>
+  </div>
+  <div class="result-tools">
+    <div class="zoomctl">
+      <span>表示倍率</span>
+      <input type="range" id="zoom" min="100" max="1200" step="10" value="100" disabled>
+      <span class="val" id="zoomVal">全体</span>
+    </div>
+    <button class="btn" id="flipBtn" type="button" disabled>左右反転</button>
+    <div class="spacer"></div>
+    <button class="btn" id="dlPng" type="button" disabled>
+      <svg viewBox="0 0 24 24"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+      PNGで保存
+    </button>
+    <button class="btn" id="dlJpg" type="button" disabled>
+      <svg viewBox="0 0 24 24"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+      JPEGで保存
+    </button>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="step">TIPS</span><h2>きれいに撮るコツ</h2></div>
+  <div class="tips">
+    <div class="tip"><h3>カメラは完全に固定</h3><p>手持ちだと背景が揺れて、車体が波打ったように写ります。三脚やフェンスへの固定が理想です。</p></div>
+    <div class="tip"><h3>真横・同じ速度の区間</h3><p>駅を発車・停車する区間では速度が変わり、車両の太さが途中で変わります。等速で通過する場所が向いています。</p></div>
+    <div class="tip"><h3>スロー撮影が有利</h3><p>120fps・240fpsで撮ると1秒あたりのスリット数が増え、窓枠や文字まで滑らかにつながります。iPhoneスローの再生ファイル（長さが実時間の約4倍・8倍）は、アプリ側の設定は30fpsのままにしてください。</p></div>
+    <div class="tip"><h3>スリット位置の選び方</h3><p>架線柱や信号機が重なる位置では、その物体が横に引き伸ばされて写ります。遮るもののない位置を選んでください。</p></div>
+  </div>
+</section>
+
+<footer>動画の処理はこの端末の中だけで行われます。生成した画像はPNG / JPEGで保存できます。</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var video=$("video"), stage=$("stage"), drop=$("drop"), fileInput=$("fileInput");
+  var state={
+    loaded:false, duration:0, vw:0, vh:0, dir:"rtl",
+    rawCanvas:null, outCanvas:null, flipped:false,
+    generating:false, cancel:false, resultURL:null
+  };
+  var MAX_W=24000, MAX_H=1440;
+  /* scale slider is logarithmic so x0.1 .. x40 stays adjustable near x1 */
+  function getScale(){ return Math.exp(parseFloat($("scale").value)); }
+  function setScale(s){
+    s=Math.max(0.1,Math.min(40,s));
+    $("scale").value=Math.log(s).toFixed(3);
+  }
+
+  /* ---------- file loading ---------- */
+  drop.addEventListener("click",function(){ fileInput.click(); });
+  drop.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); fileInput.click(); }});
+  ["dragenter","dragover"].forEach(function(ev){ drop.addEventListener(ev,function(e){ e.preventDefault(); drop.classList.add("over"); });});
+  ["dragleave","drop"].forEach(function(ev){ drop.addEventListener(ev,function(e){ e.preventDefault(); drop.classList.remove("over"); });});
+  drop.addEventListener("drop",function(e){
+    var f=e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f) loadFile(f);
+  });
+  fileInput.addEventListener("change",function(){
+    if(fileInput.files[0]) loadFile(fileInput.files[0]);
+  });
+
+  function loadFile(file){
+    if(!/^video\//.test(file.type) && !/\.(mp4|mov|webm|m4v)$/i.test(file.name)){
+      $("fileMeta").innerHTML="動画ファイルを選んでください（"+escapeHtml(file.name)+"）";
+      return;
+    }
+    if(video.src) URL.revokeObjectURL(video.src);
+    video.src=URL.createObjectURL(file);
+    state.fileName=file.name;
+    $("fileMeta").innerHTML="<b>"+escapeHtml(file.name)+"</b>（"+(file.size/1048576).toFixed(1)+" MB）読み込み中…";
+  }
+  function escapeHtml(s){ return s.replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+
+  video.addEventListener("loadedmetadata",function(){
+    state.loaded=true;
+    state.duration=video.duration||0;
+    state.vw=video.videoWidth; state.vh=video.videoHeight;
+    stage.style.aspectRatio=state.vw+" / "+state.vh;
+    $("stageEmpty").classList.add("hidden");
+    $("playBtn").disabled=false;
+    $("generateBtn").disabled=false;
+    var st=$("startTime"), en=$("endTime");
+    st.max=state.duration; en.max=state.duration;
+    st.value=0; en.value=state.duration;
+    $("fileMeta").innerHTML="<b>"+escapeHtml(state.fileName||"")+"</b>　"+state.vw+"×"+state.vh+"　"+state.duration.toFixed(2)+" 秒";
+    syncLabels(); updateEstimate();
+    video.currentTime=Math.min(0.1,state.duration/2);
+  });
+  video.addEventListener("timeupdate",function(){
+    $("timeLabel").textContent="再生位置 "+video.currentTime.toFixed(2)+" / "+state.duration.toFixed(2)+" 秒";
+  });
+  $("playBtn").addEventListener("click",function(){
+    if(video.paused) video.play(); else video.pause();
+  });
+
+  /* ---------- overlay sync ---------- */
+  function syncLabels(){
+    var pos=parseFloat($("slitPos").value);
+    $("slitPosVal").textContent=pos.toFixed(0)+"%";
+    $("slitLine").style.left="calc("+pos+"% - 1px)";
+    var bandW=state.vw? (parseFloat($("slitWidth").value)/state.vw*100) : 0.3;
+    var band=$("slitBand");
+    band.style.left=(pos-bandW/2)+"%"; band.style.width=Math.max(bandW,0.25)+"%";
+    var ct=parseFloat($("cropTop").value), cb=parseFloat($("cropBottom").value);
+    $("cropTopVal").textContent=ct.toFixed(0)+"%";
+    $("cropBottomVal").textContent=cb.toFixed(0)+"%";
+    $("shadeTop").style.height=ct+"%";
+    $("shadeBottom").style.height=cb+"%";
+    $("cropTopLine").style.top=ct+"%";
+    $("cropBottomLine").style.bottom=cb+"%";
+    $("slitWidthVal").textContent=$("slitWidth").value+" px";
+    $("startVal").textContent=parseFloat($("startTime").value).toFixed(2)+" 秒";
+    $("endVal").textContent=parseFloat($("endTime").value).toFixed(2)+" 秒";
+    $("carsVal").textContent=$("cars").value+" 両";
+    $("bodyRatioVal").textContent=$("bodyRatio").value+"%";
+    $("scaleVal").textContent="×"+getScale().toFixed(2);
+  }
+
+  /* drag slit on stage */
+  var dragging=false;
+  function stagePos(e){
+    var r=stage.getBoundingClientRect();
+    var x=(e.clientX-r.left)/r.width*100;
+    return Math.max(2,Math.min(98,x));
+  }
+  $("slitLine").addEventListener("pointerdown",function(e){
+    dragging=true; e.preventDefault();
+    $("slitLine").setPointerCapture(e.pointerId);
+  });
+  $("slitLine").addEventListener("pointermove",function(e){
+    if(!dragging) return;
+    $("slitPos").value=stagePos(e); syncLabels();
+  });
+  $("slitLine").addEventListener("pointerup",function(){ dragging=false; });
+
+  /* direction segment */
+  $("dirSeg").addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b) return;
+    state.dir=b.dataset.dir;
+    Array.prototype.forEach.call(this.querySelectorAll("button"),function(x){
+      x.setAttribute("aria-pressed", x===b ? "true":"false");
+    });
+  });
+
+  $("setStart").addEventListener("click",function(){
+    $("startTime").value=video.currentTime; syncLabels(); updateEstimate();
+  });
+  $("setEnd").addEventListener("click",function(){
+    $("endTime").value=video.currentTime; syncLabels(); updateEstimate();
+  });
+
+  /* ---------- estimate ---------- */
+  function params(){
+    var fps=parseFloat($("fps").value), skip=parseFloat($("skip").value);
+    var start=parseFloat($("startTime").value), end=parseFloat($("endTime").value);
+    if(end<start){ var t=start; start=end; end=t; }
+    var dt=skip/fps;
+    var frames=Math.max(0,Math.floor((end-start)/dt)+1);
+    var slitW=parseInt($("slitWidth").value,10);
+    var cropH=state.vh*(1-parseFloat($("cropTop").value)/100-parseFloat($("cropBottom").value)/100);
+    var outH=Math.max(1,Math.round(Math.min(cropH,MAX_H)));
+    return {fps:fps,skip:skip,start:start,end:end,dt:dt,frames:frames,slitW:slitW,
+            outW:frames*slitW,outH:outH,cropH:cropH};
+  }
+  function updateEstimate(){
+    if(!state.loaded){ return; }
+    var p=params();
+    $("estSize").textContent=p.outW.toLocaleString()+" × "+p.outH.toLocaleString()+" px";
+    $("estFrames").textContent=p.frames.toLocaleString()+" 枚";
+    var tooBig=p.outW>MAX_W;
+    $("estWarn").classList.toggle("hidden",!tooBig);
+    $("generateBtn").disabled=tooBig||state.generating||p.frames<2;
+  }
+  ["slitPos","cropTop","cropBottom","startTime","endTime","fps","skip","slitWidth"].forEach(function(id){
+    $(id).addEventListener("input",function(){ syncLabels(); updateEstimate(); });
+    $(id).addEventListener("change",function(){ syncLabels(); updateEstimate(); });
+  });
+  ["cars","bodyRatio"].forEach(function(id){
+    $(id).addEventListener("input",syncLabels);
+  });
+
+  /* ---------- generation ---------- */
+  /* Wait until the seek actually completes. Note: video.currentTime returns
+     the seek target immediately after assignment, so it must not be used to
+     decide that the frame is ready — doing so draws the previous frame over
+     and over, producing wide identical blocks. */
+  function seekTo(v,t){
+    return new Promise(function(resolve){
+      if(!v.seeking && Math.abs(v.currentTime-t)<0.001){ resolve(); return; }
+      var done=false;
+      function finish(){
+        if(done) return;
+        done=true;
+        v.removeEventListener("seeked",finish);
+        resolve();
+      }
+      v.addEventListener("seeked",finish);
+      setTimeout(finish,4000);
+      try{ v.currentTime=t; }catch(e){ finish(); }
+    });
+  }
+
+  /* Frame capture by actually playing the video and grabbing every
+     presented frame via requestVideoFrameCallback. Seeking frame by frame
+     proved unreliable in real browsers: seeks coalesce and the same frame
+     gets drawn into many columns, producing a handful of wide identical
+     blocks instead of ~850 distinct columns. Playback presents each frame
+     exactly once, and metadata.mediaTime tells us which column it is. */
+  function captureByPlayback(p, drawColumn, onProgress){
+    return new Promise(function(resolve){
+      var captured={}, distinct=0, lastIdx=-1, finished=false;
+      var rate=parseFloat($("captureRate").value)||1;
+      function finish(){
+        if(finished) return;
+        finished=true;
+        video.pause();
+        video.playbackRate=1;
+        video.loop=true;
+        resolve({distinct:distinct,lastIdx:lastIdx});
+      }
+      function onFrame(now, metadata){
+        if(finished) return;
+        if(state.cancel){ finish(); return; }
+        var t=(metadata && typeof metadata.mediaTime==="number") ? metadata.mediaTime : video.currentTime;
+        var idx=Math.round((t-p.start)/p.dt);
+        if(idx>=0 && idx<p.frames && !captured[idx]){
+          /* fill any skipped columns with this frame so no black gaps remain;
+             they still count as missing in the distinct tally */
+          var from=(lastIdx>=0 && idx>lastIdx+1) ? lastIdx+1 : idx;
+          for(var i=from;i<=idx;i++) drawColumn(i);
+          captured[idx]=true;
+          distinct++;
+          lastIdx=idx;
+          onProgress(distinct, idx);
+        }
+        if(t>=p.end-0.001 || idx>=p.frames-1){ finish(); return; }
+        video.requestVideoFrameCallback(onFrame);
+      }
+      seekTo(video, Math.max(0,p.start)).then(function(){
+        if(state.cancel){ finish(); return; }
+        video.muted=true;
+        video.loop=false;
+        video.playbackRate=rate;
+        video.requestVideoFrameCallback(onFrame);
+        var pr=video.play();
+        if(pr && pr.catch) pr.catch(function(){ finish(); });
+        /* safety net if playback stalls near the end */
+        setTimeout(function(){
+          if(!finished && (video.ended || video.currentTime>=p.end-0.05)) finish();
+        }, Math.max(5000,(p.end-p.start)/rate*1000+8000));
+      });
+      video.addEventListener("ended", finish, {once:true});
+    });
+  }
+
+  /* Fallback for browsers without requestVideoFrameCallback: seek one frame
+     at a time (single video element, no parallel clones) and wait two
+     animation frames after each seek so the new frame is actually presented
+     before drawing it. */
+  function waitPresented(){
+    return new Promise(function(resolve){
+      requestAnimationFrame(function(){ requestAnimationFrame(resolve); });
+    });
+  }
+  async function captureBySeeking(p, drawColumn, onProgress){
+    var distinct=0;
+    for(var i=0;i<p.frames;i++){
+      if(state.cancel) break;
+      var t=Math.min(p.end, p.start+i*p.dt);
+      await seekTo(video,t);
+      await waitPresented();
+      if(state.cancel) break;
+      drawColumn(i);
+      distinct++;
+      onProgress(distinct,i);
+    }
+    return {distinct:distinct,lastIdx:p.frames-1};
+  }
+
+  $("cancelBtn").addEventListener("click",function(){ state.cancel=true; });
+
+  $("generateBtn").addEventListener("click",function(){
+    if(!state.loaded||state.generating) return;
+    generate();
+  });
+
+  async function generate(){
+    var p=params();
+    if(p.frames<2) return;
+    state.generating=true; state.cancel=false;
+    video.pause();
+    $("generateBtn").disabled=true;
+    $("cancelBtn").classList.remove("hidden");
+    $("progressWrap").classList.add("on");
+
+    var canvas=document.createElement("canvas");
+    canvas.width=p.outW; canvas.height=p.outH;
+    var ctx=canvas.getContext("2d");
+    ctx.fillStyle="#000"; ctx.fillRect(0,0,p.outW,p.outH);
+
+    var slitX=parseFloat($("slitPos").value)/100*state.vw;
+    var srcY=parseFloat($("cropTop").value)/100*state.vh;
+    var srcH=p.cropH;
+    /* source strip width: keep the same scale as output height */
+    var vScale=p.outH/srcH;
+    var srcW=Math.max(1,p.slitW/vScale);
+    var reverse=(state.dir==="ltr"); /* left-to-right train: reverse stitch order */
+
+    var prevTime=video.currentTime;
+    $("captureWarn").style.display="none";
+    $("captureWarn").style.color="var(--accent)";
+    function drawColumn(i){
+      var dx=reverse ? (p.frames-1-i)*p.slitW : i*p.slitW;
+      ctx.drawImage(video, slitX-srcW/2, srcY, srcW, srcH, dx, 0, p.slitW, p.outH);
+    }
+    function onProgress(distinct, idx){
+      var pct=Math.min(100,Math.round((idx+1)/p.frames*100));
+      $("progressBar").style.width=pct+"%";
+      $("progressText").textContent=pct+"%　"+distinct.toLocaleString()+" / "+p.frames.toLocaleString()+" フレーム取り込み中（再生しながら取得しています）";
+    }
+    var cap;
+    if(typeof video.requestVideoFrameCallback==="function"){
+      cap=await captureByPlayback(p, drawColumn, onProgress);
+    }else{
+      cap=await captureBySeeking(p, drawColumn, onProgress);
+    }
+    state.capturedFrames=cap.distinct;
+    state.expectedFrames=p.frames;
+
+    state.generating=false;
+    $("cancelBtn").classList.add("hidden");
+    $("progressWrap").classList.remove("on");
+    updateEstimate();
+    if(state.cancel){
+      $("progressText").textContent="中止しました";
+      return;
+    }
+    var warn=$("captureWarn");
+    if(p.frames>=20 && cap.distinct < p.frames*0.85){
+      warn.style.display="block";
+      warn.textContent="警告：取り込めたフレームが "+cap.distinct.toLocaleString()+" / "+p.frames.toLocaleString()+" 枚（"+Math.round(cap.distinct/p.frames*100)+"%）しかありません。列が粗くなっている可能性があります。取り込み速度を下げて再生成してください。"+(p.fps>=120?"実時間で再生される120／240fpsファイルは画面表示の上限でフレームが欠けやすいため、iPhoneスローの再生ファイルなら設定を30fpsに戻してください。":"");
+    }else if(p.frames>=20){
+      warn.style.display="block";
+      warn.style.color="var(--ok)";
+      warn.textContent="取り込み完了："+cap.distinct.toLocaleString()+" / "+p.frames.toLocaleString()+" フレーム（"+Math.round(cap.distinct/p.frames*100)+"%）を取得しました。";
+    }
+    state.rawCanvas=canvas;
+    state.flipped=false;
+    ["guessCarsBtn","autoScaleBtn","resetScaleBtn","flipBtn","dlPng","dlJpg","zoom"].forEach(function(id){ $(id).disabled=false; });
+    $("guessResult").style.display="none";
+    $("profileCanvas").style.display="none";
+    $("autoNote").style.display="none";
+    setScale(1);
+    if($("autoFix").checked) autoFix();
+    syncLabels();
+    renderResult();
+    $("filmView").scrollIntoView({behavior:"smooth",block:"center"});
+    video.currentTime=prevTime;
+  }
+
+  /* ---------- result rendering / scaling ---------- */
+  var renderTimer=null;
+  function renderResult(){
+    if(!state.rawCanvas) return;
+    var scale=getScale();
+    var raw=state.rawCanvas;
+    var w=Math.max(1,Math.round(raw.width*scale));
+    var h=raw.height;
+    /* Keep the canvas within browser limits by shrinking both axes, so the
+       corrected ratio survives even for very long trains. */
+    var fit=Math.min(1,MAX_W/w,Math.sqrt(60000000/(w*h)));
+    if(fit<1){ w=Math.max(1,Math.round(w*fit)); h=Math.max(1,Math.round(h*fit)); }
+    var out=document.createElement("canvas");
+    out.width=w; out.height=h;
+    var ctx=out.getContext("2d");
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
+    if(state.flipped){
+      ctx.translate(w,0); ctx.scale(-1,1);
+    }
+    ctx.drawImage(raw,0,0,w,h);
+    state.outCanvas=out;
+    out.toBlob(function(blob){
+      if(state.resultURL) URL.revokeObjectURL(state.resultURL);
+      state.resultURL=URL.createObjectURL(blob);
+      var img=$("resultImg");
+      img.src=state.resultURL;
+      img.classList.remove("hidden");
+      $("filmEmpty").classList.add("hidden");
+      applyZoom();
+    },"image/png");
+    $("resultMeta").textContent=w.toLocaleString()+" × "+h.toLocaleString()+" px　横倍率 ×"+scale.toFixed(2);
+  }
+  $("scale").addEventListener("input",function(){
+    syncLabels();
+    clearTimeout(renderTimer);
+    renderTimer=setTimeout(renderResult,160);
+  });
+  $("resetScaleBtn").addEventListener("click",function(){
+    setScale(1); syncLabels(); renderResult();
+  });
+  $("flipBtn").addEventListener("click",function(){
+    state.flipped=!state.flipped; renderResult();
+  });
+
+  /* zoom */
+  function applyZoom(){
+    var img=$("resultImg"), view=$("filmView");
+    var z=parseFloat($("zoom").value);
+    $("zoomVal").textContent= z<=100 ? "全体" : Math.round(z)+"%";
+    img.style.width=(z<=100?100:z)+"%";
+    img.style.maxWidth="none";
+    if(z<=100) view.scrollLeft=0;
+  }
+  $("zoom").addEventListener("input",applyZoom);
+
+  /* ---------- car-count guessing ---------- */
+  /* Car gaps are where the background shows through, so count the dips in
+     the "difference from background" profile rather than dark bands —
+     that also works against a bright sky. */
+  function guessCars(){
+    if(!state.rawCanvas) return {bands:0,cars:0,confident:false};
+    var raw=state.rawCanvas;
+    var aw=Math.min(raw.width,3000), ah=160;
+    var c=document.createElement("canvas"); c.width=aw; c.height=ah;
+    var ctx=c.getContext("2d");
+    ctx.drawImage(raw,0,0,aw,ah);
+    var data;
+    try{ data=ctx.getImageData(0,0,aw,ah).data; }catch(e){ return {bands:0,cars:0,confident:false}; }
+    function px(x,y){ var i=(y*aw+x)*4; return [data[i],data[i+1],data[i+2]]; }
+    var ref=[];
+    for(var y=0;y<ah;y++){
+      var s=[0,0,0];
+      [0,1,2,aw-3,aw-2,aw-1].forEach(function(x){
+        var p=px(x,y); s[0]+=p[0]; s[1]+=p[1]; s[2]+=p[2];
+      });
+      ref.push([s[0]/6,s[1]/6,s[2]/6]);
+    }
+    var colDiff=new Float32Array(aw);
+    for(var x=0;x<aw;x++){
+      var sum=0;
+      for(var y2=0;y2<ah;y2++){
+        var p2=px(x,y2), r=ref[y2];
+        sum+=(Math.abs(p2[0]-r[0])+Math.abs(p2[1]-r[1])+Math.abs(p2[2]-r[2]))/3;
+      }
+      colDiff[x]=sum/ah;
+    }
+    var win=Math.max(3,Math.round(aw/200));
+    var sm=new Float32Array(aw);
+    for(var i=0;i<aw;i++){
+      var s2=0,n=0;
+      for(var k=-win;k<=win;k++){ var j=i+k; if(j>=0&&j<aw){ s2+=colDiff[j]; n++; } }
+      sm[i]=s2/n;
+    }
+    var first=-1,last=-1;
+    for(var x3=0;x3<aw;x3++){
+      if(sm[x3]>15){ if(first<0) first=x3; last=x3; }
+    }
+    var gr=$("guessResult");
+    if(first<0||last-first<aw*0.05){
+      gr.style.display="block";
+      gr.textContent="列車の範囲を見つけられなかったため、両数を推測できませんでした。スライダーで直接設定してください。";
+      return {bands:0,cars:0,confident:false};
+    }
+    var seg=Array.prototype.slice.call(sm.subarray(first,last+1));
+    var sorted=seg.slice().sort(function(a,b){return a-b;});
+    var median=sorted[Math.floor(seg.length/2)];
+    var threshold=median*0.4;
+    var dips=[], inDip=false, dipStart=0;
+    for(var x4=0;x4<seg.length;x4++){
+      if(seg[x4]<threshold && !inDip){ inDip=true; dipStart=x4; }
+      if(seg[x4]>=threshold && inDip){
+        inDip=false;
+        dips.push({center:(dipStart+x4)/2,width:x4-dipStart});
+      }
+    }
+    var L=seg.length, merged=[];
+    dips.forEach(function(d){
+      if(d.center<L*0.04||d.center>L*0.96||d.width>L/9) return;
+      var lastDip=merged[merged.length-1];
+      if(lastDip && d.center-lastDip.center<L/28){
+        if(d.width>lastDip.width) merged[merged.length-1]=d;
+      }else merged.push(d);
+    });
+    var cars=Math.max(1,Math.min(16,merged.length+1));
+
+    /* draw profile */
+    var pc=$("profileCanvas"); pc.style.display="block";
+    var pctx=pc.getContext("2d");
+    var pw=pc.width, ph=pc.height;
+    var dark=window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var maxV=0;
+    for(var m=0;m<aw;m++) if(sm[m]>maxV) maxV=sm[m];
+    if(maxV<1) maxV=1;
+    pctx.clearRect(0,0,pw,ph);
+    pctx.strokeStyle=dark?"#3a3e46":"#d8d3c6";
+    pctx.beginPath();
+    var ty=ph-8-(threshold/maxV)*(ph-24);
+    pctx.moveTo(0,ty); pctx.lineTo(pw,ty); pctx.stroke();
+    pctx.strokeStyle=dark?"#e9e6dc":"#1c1e22"; pctx.lineWidth=1.6;
+    pctx.beginPath();
+    for(var px2=0;px2<pw;px2++){
+      var v=sm[Math.floor(px2/pw*aw)];
+      var py=ph-8-(v/maxV)*(ph-24);
+      if(px2===0) pctx.moveTo(px2,py); else pctx.lineTo(px2,py);
+    }
+    pctx.stroke();
+    pctx.strokeStyle="#c8401f"; pctx.lineWidth=2;
+    merged.forEach(function(d){
+      var bx=(first+d.center)/aw*pw;
+      pctx.beginPath(); pctx.moveTo(bx,6); pctx.lineTo(bx,ph-6); pctx.stroke();
+    });
+
+    var confident=false;
+    if(merged.length>=2){
+      var gaps=[];
+      for(var gi=1;gi<merged.length;gi++) gaps.push(merged[gi].center-merged[gi-1].center);
+      var mean=gaps.reduce(function(a,b){return a+b;},0)/gaps.length;
+      var sd=Math.sqrt(gaps.reduce(function(a,b){return a+(b-mean)*(b-mean);},0)/gaps.length);
+      var narrow=merged.every(function(d){ return d.width < L/(cars*3); });
+      confident = narrow && mean>0 && (sd/mean)<0.45;
+    }
+    gr.style.display="block";
+    if(confident){
+      $("cars").value=cars; syncLabels();
+      gr.innerHTML="背景が見えるつなぎ目を <b>"+merged.length+" か所</b> 検出 → <b>"+cars+" 両編成</b> と推測しました（上のグラフの赤線）。外れることがあるので、実際の両数と違う場合はスライダーで直してください。";
+    }else{
+      gr.innerHTML="つなぎ目の検出は <b>"+merged.length+" か所</b> で、両数を確実には推測できませんでした（新幹線のように車両間が狭い編成では背景が見えにくくなります）。比率はSTEP 2の設定値（車種・両数）で合わせます。実際の両数と違う場合はスライダーで直して「比率を自動補正」を押してください。";
+    }
+    return {bands:merged.length,cars:cars,confident:confident};
+  }
+  $("guessCarsBtn").addEventListener("click",function(){ guessCars(); });
+
+  /* ---------- auto ratio correction ---------- */
+  $("preset").addEventListener("change",function(){
+    $("customBox").style.display= this.value==="custom" ? "block":"none";
+  });
+  function carSpec(){
+    var v=$("preset").value;
+    if(v==="custom"){
+      return {len:parseFloat($("customLen").value)||20, height:parseFloat($("customHeight").value)||3.65};
+    }
+    var parts=v.split(",");
+    return {len:parseFloat(parts[0]), height:parseFloat(parts[1])};
+  }
+  function applyAutoScale(){
+    if(!state.rawCanvas) return 1;
+    var spec=carSpec();
+    var cars=parseInt($("cars").value,10);
+    var bodyRatio=parseFloat($("bodyRatio").value)/100;
+    var trainHeightPx=state.rawCanvas.height*bodyRatio;
+    var desiredW=trainHeightPx*(cars*spec.len/spec.height);
+    var scale=desiredW/state.rawCanvas.width;
+    setScale(scale);
+    return getScale();
+  }
+  $("autoScaleBtn").addEventListener("click",function(){
+    applyAutoScale();
+    syncLabels(); renderResult();
+  });
+
+  /* ---------- automatic trim + ratio after generation ----------
+     With a fixed camera, the columns before the train arrives and after it
+     leaves are pure background. Comparing every column against the edge
+     columns finds where the train is, how much of the height the body
+     occupies, and lets the ratio correction run without any settings. */
+  function autoFix(){
+    var raw=state.rawCanvas;
+    var aw=Math.min(raw.width,3000), ah=160;
+    var c=document.createElement("canvas"); c.width=aw; c.height=ah;
+    var ctx=c.getContext("2d");
+    ctx.drawImage(raw,0,0,aw,ah);
+    var data;
+    try{ data=ctx.getImageData(0,0,aw,ah).data; }catch(e){ return; }
+    function px(x,y){ var i=(y*aw+x)*4; return [data[i],data[i+1],data[i+2]]; }
+    /* background reference per row: average of 3 columns at each edge */
+    var ref=[];
+    for(var y=0;y<ah;y++){
+      var s=[0,0,0];
+      [0,1,2,aw-3,aw-2,aw-1].forEach(function(x){
+        var p=px(x,y); s[0]+=p[0]; s[1]+=p[1]; s[2]+=p[2];
+      });
+      ref.push([s[0]/6,s[1]/6,s[2]/6]);
+    }
+    var colDiff=new Float32Array(aw);
+    for(var x=0;x<aw;x++){
+      var sum=0;
+      for(var y2=0;y2<ah;y2++){
+        var p2=px(x,y2), r=ref[y2];
+        sum+=(Math.abs(p2[0]-r[0])+Math.abs(p2[1]-r[1])+Math.abs(p2[2]-r[2]))/3;
+      }
+      colDiff[x]=sum/ah;
+    }
+    var win=Math.max(3,Math.round(aw/200));
+    var sm=new Float32Array(aw);
+    for(var i=0;i<aw;i++){
+      var s2=0,n=0;
+      for(var k=-win;k<=win;k++){ var j=i+k; if(j>=0&&j<aw){ s2+=colDiff[j]; n++; } }
+      sm[i]=s2/n;
+    }
+    var first=-1,last=-1;
+    for(var x3=0;x3<aw;x3++){
+      if(sm[x3]>15){ if(first<0) first=x3; last=x3; }
+    }
+    var note=$("autoNote");
+    if(first<0||last-first<aw*0.05){
+      note.style.display="block";
+      note.textContent="列車の通過範囲を自動で見つけられなかったため、比率は未補正です。STEP 2で両数などを合わせて「比率を自動補正」を押してください。";
+      return;
+    }
+    /* trim the background margins, keeping a small border */
+    var margin=Math.round(aw*0.006);
+    var tx0=Math.max(0,Math.floor((first-margin)/aw*raw.width));
+    var tx1=Math.min(raw.width,Math.ceil((last+margin)/aw*raw.width));
+    if(tx1-tx0>raw.width*0.2 && (tx0>0||tx1<raw.width)){
+      var trimmed=document.createElement("canvas");
+      trimmed.width=tx1-tx0; trimmed.height=raw.height;
+      trimmed.getContext("2d").drawImage(raw,tx0,0,tx1-tx0,raw.height,0,0,tx1-tx0,raw.height);
+      state.rawCanvas=trimmed;
+    }
+    /* body height: rows where most train columns differ from background */
+    var top=-1,bottom=-1;
+    for(var y3=0;y3<ah;y3++){
+      var hit=0,total=0;
+      for(var x4=first;x4<=last;x4+=2){
+        var p3=px(x4,y3), r3=ref[y3];
+        var d=(Math.abs(p3[0]-r3[0])+Math.abs(p3[1]-r3[1])+Math.abs(p3[2]-r3[2]))/3;
+        if(d>30) hit++;
+        total++;
+      }
+      if(total&&hit/total>0.4){ if(top<0) top=y3; bottom=y3; }
+    }
+    var bodyPct=null;
+    if(top>=0&&bottom>top){
+      bodyPct=Math.round((bottom-top+1)/ah*100);
+      if(bodyPct>=15&&bodyPct<=100) $("bodyRatio").value=bodyPct;
+      else bodyPct=null;
+    }
+    var prevCars=$("cars").value;
+    var guess=guessCars();
+    if(!guess.confident) $("cars").value=prevCars;
+    syncLabels();
+    var scale=applyAutoScale();
+    note.style.display="block";
+    note.innerHTML="自動で前後の余白を切り取り、"+
+      (bodyPct? "車体の高さ約<b>"+bodyPct+"%</b>、":"")+
+      (guess.confident? "<b>"+$("cars").value+"両</b>と推測して"
+                       : "両数の推測は不確実なため設定値<b>"+$("cars").value+"両</b>のまま")+
+      "、横倍率<b>×"+scale.toFixed(2)+"</b>で比率を合わせました。"+
+      "車種や両数が違う場合はSTEP 2で直して「比率を自動補正」を押してください。";
+  }
+
+  /* ---------- download ---------- */
+  function download(type,ext){
+    if(!state.outCanvas) return;
+    state.outCanvas.toBlob(function(blob){
+      var a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download="slit-train."+ext;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
+    },type,0.92);
+  }
+  $("dlPng").addEventListener("click",function(){ download("image/png","png"); });
+  $("dlJpg").addEventListener("click",function(){ download("image/jpeg","jpg"); });
+
+  syncLabels();
+})();
+</script>
+</body>
+</html>
