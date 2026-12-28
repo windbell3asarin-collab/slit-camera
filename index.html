@@ -220,6 +220,10 @@
       <label>再生位置（スライダーで任意の時間へ移動）</label>
       <input type="range" id="seekBar" min="0" max="0" step="0.01" value="0" disabled>
     </div>
+    <div class="rowbtns">
+      <button class="btn" id="measureBtn" disabled><span>1フレームの移動量を自動測定</span></button>
+      <span class="filemeta" id="measureResult" style="align-self:center"></span>
+    </div>
 
     <div class="grid">
       <div class="ctl">
@@ -467,6 +471,7 @@
     $("seekBar").disabled=false;
     $("seekBar").max=state.duration;
     $("seekBar").value=0;
+    $("measureBtn").disabled=false;
     $("generateBtn").disabled=false;
     var st=$("startTime"), en=$("endTime");
     st.max=state.duration; en.max=state.duration;
@@ -487,6 +492,58 @@
     $("timeLabel").textContent="再生位置 "+parseFloat(this.value).toFixed(2)+" / "+state.duration.toFixed(2)+" 秒";
   });
   $("seekBar").addEventListener("change",function(){ seekDragging=false; });
+
+  /* Measure how many source pixels the subject moves in one captured frame
+     by correlating two consecutive frames over horizontal shifts. The
+     recommended slit width is that movement, so strips join seamlessly. */
+  function grabGray(){
+    var scale=Math.min(1,960/state.vw);
+    var w=Math.round(state.vw*scale), h=Math.round(state.vh*scale);
+    var c=document.createElement("canvas"); c.width=w; c.height=h;
+    var ctx=c.getContext("2d"); ctx.drawImage(video,0,0,w,h);
+    var data=ctx.getImageData(0,0,w,h).data;
+    var gray=new Float32Array(w*h);
+    for(var i=0;i<w*h;i++) gray[i]=(data[i*4]+data[i*4+1]+data[i*4+2])/3;
+    return {gray:gray,w:w,h:h,scale:scale};
+  }
+  $("measureBtn").addEventListener("click",async function(){
+    if(!state.loaded||state.generating) return;
+    var btn=this, result=$("measureResult");
+    btn.disabled=true; result.textContent="測定中…";
+    var fps=parseFloat($("fps").value), skip=parseFloat($("skip").value);
+    var dt=skip/fps;
+    var t0=Math.min(video.currentTime,Math.max(0,state.duration-dt-0.01));
+    video.pause();
+    await seekTo(video,t0); await waitPresented();
+    var a=grabGray();
+    await seekTo(video,t0+dt); await waitPresented();
+    var b=grabGray();
+    var maxShift=Math.round(120*a.scale);
+    var y0=Math.round(a.h*0.2), y1=Math.round(a.h*0.85);
+    var x0=Math.round(a.w*0.25), x1=Math.round(a.w*0.75);
+    var bestShift=0,bestScore=Infinity,scores={};
+    for(var s=-maxShift;s<=maxShift;s++){
+      var sum=0,n=0;
+      for(var y=y0;y<y1;y+=2){
+        var row=y*a.w;
+        for(var x=x0;x<x1;x+=2){
+          var bx=x+s;
+          if(bx<0||bx>=a.w) continue;
+          sum+=Math.abs(a.gray[row+x]-b.gray[row+bx]); n++;
+        }
+      }
+      var score=n?sum/n:Infinity;
+      scores[s]=score;
+      if(score<bestScore){ bestScore=score; bestShift=s; }
+    }
+    var movePx=Math.abs(bestShift)/a.scale;
+    var rec=Math.max(1,Math.min(50,Math.round(movePx)));
+    $("slitWidth").value=rec;
+    syncLabels(); updateEstimate();
+    result.textContent="移動量 約"+movePx.toFixed(1)+" px/フレーム → スリット幅を"+rec+"pxに設定しました";
+    await seekTo(video,t0);
+    btn.disabled=false;
+  });
   $("playBtn").addEventListener("click",function(){
     if(video.ended){ video.currentTime=0; video.play(); }
     else if(video.paused) video.play(); else video.pause();
