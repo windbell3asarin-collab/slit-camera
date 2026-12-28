@@ -216,6 +216,10 @@
       </button>
       <span class="filemeta" id="timeLabel" style="align-self:center"></span>
     </div>
+    <div class="field">
+      <label>再生位置（スライダーで任意の時間へ移動）</label>
+      <input type="range" id="seekBar" min="0" max="0" step="0.01" value="0" disabled>
+    </div>
 
     <div class="grid">
       <div class="ctl">
@@ -278,7 +282,7 @@
       </div>
       <div class="ctl">
         <label>スリット幅（1フレームあたり）<span class="val" id="slitWidthVal">2 px</span></label>
-        <input type="range" id="slitWidth" min="1" max="10" step="1" value="2">
+        <input type="range" id="slitWidth" min="1" max="50" step="1" value="2">
         <small>大きいほど横に伸びます。まずは2pxで試して、比率はあとから補正できます。</small>
       </div>
       <div class="ctl">
@@ -460,6 +464,9 @@
     stage.style.aspectRatio=state.vw+" / "+state.vh;
     $("stageEmpty").classList.add("hidden");
     $("playBtn").disabled=false;
+    $("seekBar").disabled=false;
+    $("seekBar").max=state.duration;
+    $("seekBar").value=0;
     $("generateBtn").disabled=false;
     var st=$("startTime"), en=$("endTime");
     st.max=state.duration; en.max=state.duration;
@@ -468,11 +475,21 @@
     syncLabels(); updateEstimate();
     video.currentTime=Math.min(0.1,state.duration/2);
   });
+  var seekDragging=false;
   video.addEventListener("timeupdate",function(){
     $("timeLabel").textContent="再生位置 "+video.currentTime.toFixed(2)+" / "+state.duration.toFixed(2)+" 秒";
+    if(!seekDragging) $("seekBar").value=video.currentTime;
   });
+  $("seekBar").addEventListener("pointerdown",function(){ seekDragging=true; });
+  $("seekBar").addEventListener("input",function(){
+    video.pause();
+    video.currentTime=parseFloat(this.value);
+    $("timeLabel").textContent="再生位置 "+parseFloat(this.value).toFixed(2)+" / "+state.duration.toFixed(2)+" 秒";
+  });
+  $("seekBar").addEventListener("change",function(){ seekDragging=false; });
   $("playBtn").addEventListener("click",function(){
-    if(video.paused) video.play(); else video.pause();
+    if(video.ended){ video.currentTime=0; video.play(); }
+    else if(video.paused) video.play(); else video.pause();
   });
 
   /* ---------- overlay sync ---------- */
@@ -568,7 +585,7 @@
      and over, producing wide identical blocks. */
   function seekTo(v,t){
     return new Promise(function(resolve){
-      if(!v.seeking && Math.abs(v.currentTime-t)<0.001){ resolve(); return; }
+      if(!v.ended && !v.seeking && Math.abs(v.currentTime-t)<0.001){ resolve(); return; }
       var done=false;
       function finish(){
         if(done) return;
@@ -597,7 +614,7 @@
         finished=true;
         video.pause();
         video.playbackRate=1;
-        video.loop=true;
+        video.loop=false;
         resolve({distinct:distinct,lastIdx:lastIdx});
       }
       function onFrame(now, metadata){
@@ -727,6 +744,7 @@
       warn.textContent="取り込み完了："+cap.distinct.toLocaleString()+" / "+p.frames.toLocaleString()+" フレーム（"+Math.round(cap.distinct/p.frames*100)+"%）を取得しました。";
     }
     state.rawCanvas=canvas;
+    state.trainFraction=1;
     state.flipped=false;
     ["guessCarsBtn","autoScaleBtn","resetScaleBtn","flipBtn","dlPng","dlJpg","zoom"].forEach(function(id){ $(id).disabled=false; });
     $("guessResult").style.display="none";
@@ -931,7 +949,8 @@
     var bodyRatio=parseFloat($("bodyRatio").value)/100;
     var trainHeightPx=state.rawCanvas.height*bodyRatio;
     var desiredW=trainHeightPx*(cars*spec.len/spec.height);
-    var scale=desiredW/state.rawCanvas.width;
+    var trainFraction=state.trainFraction||1;
+    var scale=desiredW/(state.rawCanvas.width*trainFraction);
     setScale(scale);
     return getScale();
   }
@@ -999,6 +1018,7 @@
       trimmed.getContext("2d").drawImage(raw,tx0,0,tx1-tx0,raw.height,0,0,tx1-tx0,raw.height);
       state.rawCanvas=trimmed;
     }
+    state.trainFraction=Math.min(1,((last-first+1)/aw)/((tx1-tx0)/raw.width));
     /* body height: rows where most train columns differ from background */
     var top=-1,bottom=-1;
     for(var y3=0;y3<ah;y3++){
